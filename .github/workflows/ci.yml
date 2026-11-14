@@ -1,0 +1,68 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+
+# piv-card builds against two sibling repositories through path dependencies
+# (`../../../cardkit/crates/*` and `../../../berkit/crates/berkit` from crates/piv-card). A fresh
+# checkout has neither, so each job checks all three out side by side under the workspace:
+#
+#   $GITHUB_WORKSPACE/piv-card   this repository
+#   $GITHUB_WORKSPACE/cardkit    b1tninja-labs/cardkit
+#   $GITHUB_WORKSPACE/berkit     b1tninja-labs/berkit
+#
+# Both repositories must be readable by the workflow token; if either is private, replace the default
+# token with one that can read it.
+#
+# The `pcsc` crate links libpcsclite through pkg-config on Linux, so the build needs the dev package.
+env:
+  CARGO_TERM_COLOR: always
+defaults:
+  run:
+    working-directory: piv-card
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: piv-card
+      - uses: actions/checkout@v4
+        with:
+          repository: b1tninja-labs/cardkit
+          path: cardkit
+      - uses: actions/checkout@v4
+        with:
+          repository: b1tninja-labs/berkit
+          path: berkit
+      - run: sudo apt-get update && sudo apt-get install -y libpcsclite-dev pkg-config
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - run: cargo fmt --check
+      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo test
+      - run: cargo doc --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
+      - run: python3 tools/matrix.py --check
+  msrv:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: piv-card
+      - uses: actions/checkout@v4
+        with:
+          repository: b1tninja-labs/cardkit
+          path: cardkit
+      - uses: actions/checkout@v4
+        with:
+          repository: b1tninja-labs/berkit
+          path: berkit
+      - run: sudo apt-get update && sudo apt-get install -y libpcsclite-dev pkg-config
+      - uses: dtolnay/rust-toolchain@1.85
+      - run: cargo test
