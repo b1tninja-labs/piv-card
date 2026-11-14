@@ -1,5 +1,8 @@
 # piv-card
 
+Repository: <https://github.com/b1tninja-labs/piv-card> (public since 2026-11-14). Not published to crates.io
+(`publish = false`).
+
 A read-only Rust library and command-line tool that looks inside a smart card carrying the PIV application
 (NIST SP 800-73-5) through PC/SC. It tells you which certificate slots hold a certificate, what key each certificate
 carries (`RSA 2048`, `EC P-256`, ...), what the Key History object says and, if you ask, how many PIN tries are left.
@@ -81,7 +84,7 @@ dependencies. To build it, check the three repositories out side by side:
 
 `crates/piv-card/Cargo.toml` names them as `../../../cardkit/crates/...` and `../../../berkit/crates/berkit`, which
 is `parent/cardkit` and `parent/berkit` from `parent/piv-card/crates/piv-card`. The CI workflow checks out the same
-layout. The crate stays `publish = false` until those crates are published. `docs/cardkit-migration.md` records what
+layout; it passed once on `main` (run 43544521875, 2026-11-14). The crate stays `publish = false` until those crates are published. `docs/cardkit-migration.md` records what
 moved into `cardkit` and why.
 
 ## Status
