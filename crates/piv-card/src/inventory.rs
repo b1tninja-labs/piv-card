@@ -18,7 +18,6 @@
 
 use std::fmt;
 
-use piv_model::tag::DATA_WRAPPER;
 use piv_model::{AuthRef, DataObject, KeyRef, RetiredSlot, StatusKind, StatusWord};
 
 use crate::apdu::{Command, Transmit, exchange_to_vec};
@@ -293,11 +292,7 @@ const TAG_OFF_CARD: u8 = 0xC2;
 const TAG_URL: u8 = 0xF3;
 
 fn try_parse_history(object: &[u8]) -> Result<HistoryReport, PivError> {
-    let outer = piv::tlvs(object)?;
-    let [(DATA_WRAPPER, inner)] = outer.as_slice() else {
-        return Err(PivError::Tlv("expected one tag 53 wrapper"));
-    };
-    let fields = piv::tlvs(inner)?;
+    let fields = piv::wrapped_fields(object)?;
     let count = |tag: u8| -> Result<u8, PivError> {
         match fields.iter().find(|(t, _)| *t == tag) {
             Some((_, [n])) => Ok(*n),

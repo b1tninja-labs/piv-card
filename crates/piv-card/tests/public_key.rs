@@ -235,10 +235,12 @@ fn trailing_octets_after_the_certificate_are_not_trusted() {
 
 #[test]
 fn a_certificate_that_is_not_a_sequence_is_unreadable() {
-    assert!(matches!(
-        key_algorithm(&tlv(INTEGER, &[0x01])),
-        KeyAlgorithm::Unreadable(_)
-    ));
+    // The reason names the rule. A later check ("tbsCertificate is missing") also gives `Unreadable`, so the
+    // class alone would not show that the SEQUENCE check ran.
+    match key_algorithm(&tlv(INTEGER, &[0x01])) {
+        KeyAlgorithm::Unreadable(why) => assert_eq!(why, "Certificate is not a SEQUENCE"),
+        other => panic!("expected unreadable, got {other:?}"),
+    }
 }
 
 #[test]
