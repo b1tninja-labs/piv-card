@@ -49,11 +49,11 @@ Test references in the rows that name no function in `tests/` or `src/`: 0.
 | `tests/common/mod.rs` | 0 | 0 | 2 |
 | `tests/inventory.rs` | 16 | 0 | 6 |
 | `tests/piv_objects.rs` | 17 | 0 | 7 |
-| `tests/piv_tlv.rs` | 14 | 0 | 6 |
+| `tests/piv_tlv.rs` | 16 | 0 | 6 |
 | `tests/public_key.rs` | 22 | 0 | 8 |
 | `tests/reader_hardware.rs` | 1 | 1 | 0 |
 | `tests/smoke.rs` | 1 | 0 | 0 |
-| **Total** | 89 | 1 | |
+| **Total** | 91 | 1 | |
 
 ## Summary by standard document
 

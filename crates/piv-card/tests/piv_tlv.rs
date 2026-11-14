@@ -314,3 +314,28 @@ fn a_mutation_sweep_never_panics_or_hangs() {
         .expect("the mutation sweep hung or panicked");
     assert_eq!(cases, 16_000);
 }
+
+#[test]
+fn a_stray_end_of_contents_inside_the_wrapper_is_an_error() {
+    // `53 04 70 00 00 00`: after the empty certificate field, `00 00` is UNIVERSAL 0 with no indefinite
+    // length open, which berkit refuses as `stray_eoc` (the earlier hand-written walk read `00` as a tag).
+    let object = [0x53, 0x04, 0x70, 0x00, 0x00, 0x00];
+    assert!(matches!(
+        piv::parse_certificate_object(&object),
+        Err(PivError::Tlv(_))
+    ));
+}
+
+#[test]
+fn a_multi_byte_tag_inside_the_wrapper_is_skipped_not_misread() {
+    // `5F 20 01 AA` is a field whose tag is the two octets `5F 20` (low five bits of the first octet are 1F), then
+    // `70 03 ...` is the certificate. The multi-byte tag must not be read as `5F` plus a length.
+    let cert = [0x30, 0x00, 0x00];
+    let mut inner = vec![0x5F, 0x20, 0x01, 0xAA];
+    inner.extend(tlv(0x70, &cert));
+    let object = tlv(0x53, &inner);
+    assert_eq!(
+        piv::parse_certificate_object(&object).expect("a certificate follows the unknown field"),
+        Some(cert.to_vec())
+    );
+}
