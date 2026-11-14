@@ -2,12 +2,13 @@
 //! and decoding of the certificate container, including the gzip-compressed form.
 //!
 //! The AID, the object tags and the `CertInfo` byte come from the `piv-model` crate, which cites
-//! SP 800-73-5 for each. The BER-TLV walk and the gzip inflation stay here: `piv-model` has no TLV
-//! codec.
+//! SP 800-73-5 for each. The BER-TLV framing is read by `berkit` (`wrapped_fields`); the gzip inflation stays here.
 
 use std::fmt;
 use std::io::Read;
 
+use berkit::Mode;
+use berkit::tlv::{Limits, Tlv};
 use flate2::read::GzDecoder;
 use piv_model::header::{
     CLA_PLAIN, DATA_P1, DATA_P2, INS_GET_DATA, INS_SELECT, SELECT_P1, SELECT_P2,
@@ -193,39 +194,38 @@ pub fn read_object<T: Transmit>(
     }
 }
 
-/// Reads one BER length at `pos`, returning the length and the position of the value.
-fn read_length(bytes: &[u8], pos: usize) -> Result<(usize, usize), PivError> {
-    let first = *bytes.get(pos).ok_or(PivError::Tlv("truncated length"))?;
-    if first < 0x80 {
-        return Ok((usize::from(first), pos + 1));
+/// The fields of a PIV data object: the contents of the one tag `53` wrapper, as `(tag byte, value)` pairs.
+///
+/// The wrapper and every field are read with `berkit` in BER mode, which is how cards send these objects
+/// (SP 800-73-5 Part 1 §4.1.1: "encoded as per" ISO/IEC 8825, with inner tags that do not conform to BER-TLV).
+/// Only the framing is read: identifier, length and extent. Tag `53` is a primitive identifier (bit 6 clear), so
+/// the wrapper's contents are walked here field by field and not as BER children, and an indefinite length on it
+/// is refused (X.690 §8.1.3.2 a). A constructed field (`70`, `71`) may use the indefinite form, which BER allows.
+/// The certificate inside tag `70` is not looked at here; it is DER and `public_key` reads it in DER mode.
+///
+/// # Errors
+///
+/// [`PivError::Tlv`] carrying the `berkit` error class, or `"expected one tag 53 wrapper"` when the object is not
+/// exactly one tag `53` element.
+pub(crate) fn wrapped_fields(object: &[u8]) -> Result<Vec<(u8, &[u8])>, PivError> {
+    let (wrapper, rest) = Tlv::parse(object, Mode::Ber, &Limits::DEFAULT).map_err(tlv_error)?;
+    if !rest.is_empty() || wrapper.header().first() != Some(&DATA_WRAPPER) {
+        return Err(PivError::Tlv("expected one tag 53 wrapper"));
     }
-    let count = usize::from(first & 0x7F);
-    if count == 0 || count > 4 {
-        return Err(PivError::Tlv("unsupported length form"));
-    }
-    let digits = bytes
-        .get(pos + 1..pos + 1 + count)
-        .ok_or(PivError::Tlv("truncated length"))?;
-    let len = digits
-        .iter()
-        .fold(0usize, |acc, b| (acc << 8) | usize::from(*b));
-    Ok((len, pos + 1 + count))
-}
-
-/// Walks the TLVs inside `bytes`, returning each `(tag, value)` pair in order.
-pub(crate) fn tlvs(bytes: &[u8]) -> Result<Vec<(u8, &[u8])>, PivError> {
+    let mut inner = wrapper.content();
     let mut out = Vec::new();
-    let mut pos = 0;
-    while pos < bytes.len() {
-        let tag = bytes[pos];
-        let (len, start) = read_length(bytes, pos + 1)?;
-        let value = bytes
-            .get(start..start + len)
-            .ok_or(PivError::Tlv("value runs past the object"))?;
-        out.push((tag, value));
-        pos = start + len;
+    while !inner.is_empty() {
+        let (field, rest) = Tlv::parse(inner, Mode::Ber, &Limits::DEFAULT).map_err(tlv_error)?;
+        // The PIV tags in use are one octet; a multi-byte identifier starts with a low five bits of 1F and
+        // can never equal one of them, so the first octet is the key.
+        out.push((field.header()[0], field.content()));
+        inner = rest;
     }
     Ok(out)
+}
+
+fn tlv_error(e: berkit::Error) -> PivError {
+    PivError::Tlv(e.class.name())
 }
 
 /// Decodes the certificate held in a PIV certificate object (tag `53`).
@@ -251,11 +251,7 @@ pub fn parse_certificate_object(object: &[u8]) -> Result<Option<Vec<u8>>, PivErr
     if object.is_empty() || object == EMPTY_DATA_OBJECT {
         return Ok(None);
     }
-    let outer = tlvs(object)?;
-    let [(DATA_WRAPPER, inner)] = outer.as_slice() else {
-        return Err(PivError::Tlv("expected one tag 53 wrapper"));
-    };
-    let fields = tlvs(inner)?;
+    let fields = wrapped_fields(object)?;
     let cert = fields
         .iter()
         .find(|(t, _)| *t == CERT)
