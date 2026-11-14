@@ -21,8 +21,8 @@ Citations found: 88. Placed under a document and clause: 67. Not placed (the tex
 | explain: status words in plain language | 3 | 0 | 1 | 4 |
 | public_key: the key inside a certificate | 8 | 0 | 2 | 10 |
 | bin piv-inventory | 0 | 0 | 2 | 2 |
-| Open work | 1 | 1 | 8 | 10 |
-| **Total** | 35 | 1 | 28 | 64 |
+| Open work | 2 | 1 | 7 | 10 |
+| **Total** | 36 | 1 | 27 | 64 |
 
 Test references in the rows that name no function in `tests/` or `src/`: 0.
 
