@@ -1,0 +1,30 @@
+[package]
+name = "piv-card"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Read-only PC/SC and PIV (NIST SP 800-73-5) smart-card inspection: certificate objects, key algorithms and status words"
+readme = "../../README.md"
+publish = false # remove once the name is confirmed free: python names.py --crates piv-card
+
+[lints]
+workspace = true
+
+[dependencies]
+# The three cardkit crates are not published to crates.io, so they are path dependencies on a checkout
+# of the `cardkit` repository beside this one (`../cardkit`). apdu-core: command/response framing and status words.
+# apdu-exchange: GET RESPONSE (61xx), wrong-Le (6Cxx) and chaining over a Transmit trait, which
+# is what lets an object over 256 bytes be read. piv-model: the PIV AID, object tags and CertInfo,
+# with their SP 800-73-5 anchors. Without them this crate keeps its own copies and cannot read a
+# certificate longer than one response.
+apdu-core = { path = "../../../cardkit/crates/apdu-core" }
+# Its `pcsc` feature reaches readers through `pcsckit`, which is checked out beside this repository too.
+apdu-exchange = { path = "../../../cardkit/crates/apdu-exchange", features = ["pcsc"] }
+piv-model = { path = "../../../cardkit/crates/piv-model" }
+# berkit: a checkout of the `berkit` repository beside this one (`../berkit`), also not published. A DER reader
+# for the SubjectPublicKeyInfo of the certificate the inventory already fetches, so the report can say
+# "RSA 2048" or "EC P-256" instead of only a byte count.
+berkit = { path = "../../../berkit/crates/berkit" }
+# qcowkit: a checkout beside this one, for its DEFLATE decoder (and its compressor, in tests).
+qcowkit = { path = "../../../qcowkit" }
