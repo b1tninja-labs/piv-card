@@ -8,6 +8,7 @@
 
 pub mod apdu;
 pub mod explain;
+mod gzip;
 pub mod inventory;
 pub mod piv;
 pub mod public_key;

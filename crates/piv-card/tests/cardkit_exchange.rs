@@ -259,12 +259,8 @@ fn the_mock_fails_when_the_code_stops_before_the_script_ends() {
 }
 
 #[test]
-fn the_pcsc_capabilities_are_the_pcsc_crate_limits_and_leave_61xx_to_the_host() {
-    // pcsc 2.9.0 src/lib.rs: MAX_BUFFER_SIZE is the "maximum amount of bytes in a short APDU
-    // command or response" and is 264 (pcsc-sys 1.3.0).
-    assert_eq!(pcsc::MAX_BUFFER_SIZE, 264);
-    assert_eq!(PCSC_CAPABILITIES.max_command, pcsc::MAX_BUFFER_SIZE);
-    assert_eq!(PCSC_CAPABILITIES.max_response, pcsc::MAX_BUFFER_SIZE);
+fn the_pcsc_capabilities_are_short_apdus_and_leave_61xx_to_the_host() {
+    assert_eq!(PCSC_CAPABILITIES, apdu_exchange::Capabilities::SHORT_APDU);
     // The mock reports exactly these, so the tests above run under the reader's limits.
     let caps = Mock::new(Vec::new()).capabilities();
     assert_eq!(caps, PCSC_CAPABILITIES);

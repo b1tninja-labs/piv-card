@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 
-# piv-card builds against two sibling repositories through path dependencies
+# piv-card builds against sibling repositories (cardkit, berkit, pcsckit, qcowkit) through path dependencies
 # (`../../../cardkit/crates/*` and `../../../berkit/crates/berkit` from crates/piv-card). A fresh
 # checkout has neither, so each job checks all three out side by side under the workspace:
 #
@@ -17,7 +17,7 @@ permissions:
 # Both repositories must be readable by the workflow token; if either is private, replace the default
 # token with one that can read it.
 #
-# The `pcsc` crate links libpcsclite through pkg-config on Linux, so the build needs the dev package.
+# pcsckit links libpcsclite on Linux, so the build needs the dev package.
 env:
   CARGO_TERM_COLOR: always
 defaults:
@@ -38,7 +38,15 @@ jobs:
         with:
           repository: b1tninja-labs/berkit
           path: berkit
-      - run: sudo apt-get update && sudo apt-get install -y libpcsclite-dev pkg-config
+      - uses: actions/checkout@v4
+        with:
+          repository: b1tninja-labs/pcsckit
+          path: pcsckit
+      - uses: actions/checkout@v4
+        with:
+          repository: b1tninja-labs/qcowkit
+          path: qcowkit
+      - run: sudo apt-get update && sudo apt-get install -y libpcsclite-dev
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -63,6 +71,14 @@ jobs:
         with:
           repository: b1tninja-labs/berkit
           path: berkit
-      - run: sudo apt-get update && sudo apt-get install -y libpcsclite-dev pkg-config
+      - uses: actions/checkout@v4
+        with:
+          repository: b1tninja-labs/pcsckit
+          path: pcsckit
+      - uses: actions/checkout@v4
+        with:
+          repository: b1tninja-labs/qcowkit
+          path: qcowkit
+      - run: sudo apt-get update && sudo apt-get install -y libpcsclite-dev
       - uses: dtolnay/rust-toolchain@1.85
       - run: cargo +1.85 test

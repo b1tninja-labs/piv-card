@@ -39,7 +39,7 @@ key without a certificate looks the same as no key. The report says so rather th
     cargo run --bin piv-inventory -- --reader NAME      # readers whose name contains NAME
     cargo run --bin piv-inventory -- --pin-status       # also read the PIN retry counter
 
-It needs the PC/SC service (built in on Windows and macOS, `pcscd` on Linux) and a reader with a card in it. An
+It runs on Windows and Linux, needs the PC/SC service (built in on Windows, `pcscd` on Linux) and a reader with a card in it. An
 illustration of the output, with made-up values (this is hand-written from the code, not a capture from a card):
 
     == Example USB Smart Card Reader 0
@@ -60,22 +60,26 @@ The crate is not yet on crates.io (see "Dependencies"). The modules:
 
 - `apdu`: command and response framing and `exchange_to_vec` (types re-exported from `apdu-core` and `apdu-exchange`);
 - `piv`: the PIV AID, SELECT, GET DATA, and `parse_certificate_object`;
-- `reader`: PC/SC listing, connecting, and a `Transmit` implementation over a `pcsc::Card`;
+- `reader`: PC/SC listing, connecting, and a `Transmit` implementation over a `pcsckit` card;
 - `inventory`: the read-only report and the PIN-status probe;
 - `explain`: status words in plain language;
 - `public_key`: the algorithm and size of the key in a DER certificate.
 
 `docs/layout.md` says where new modules go.
 
-## Dependencies, and why you need two other repositories
+## Dependencies, and why you need other repositories
 
 `piv-card` builds on crates that are developed in sibling repositories and are not on crates.io yet, so they are path
-dependencies. To build it, check the three repositories out side by side:
+dependencies. To build it, check these repositories out side by side:
 
     parent/
       piv-card/     this repository
       cardkit/      https://github.com/b1tninja-labs/cardkit   apdu-core, apdu-exchange, piv-model
       berkit/       https://github.com/b1tninja-labs/berkit    a DER reader, used by public_key
+      pcsckit/      https://github.com/b1tninja-labs/pcsckit   the system PC/SC service, through apdu-exchange
+      qcowkit/      https://github.com/b1tninja-labs/qcowkit   the DEFLATE decoder for compressed certificates
+
+There are no third-party dependencies.
 
     git clone https://github.com/b1tninja-labs/piv-card
     git clone https://github.com/b1tninja-labs/cardkit
@@ -122,7 +126,7 @@ Hardware test, with a reader and card attached (needs the PC/SC service):
 
     cargo test -- --ignored
 
-On Linux, `pcsc` links `libpcsclite`: install `libpcsclite-dev` and `pkg-config`. Minimum supported Rust version:
+On Linux, `pcsckit` links `libpcsclite`: install `libpcsclite-dev`. macOS is not supported. Minimum supported Rust version:
 1.85 (see `docs/msrv.md`). See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
 
 ## Licence

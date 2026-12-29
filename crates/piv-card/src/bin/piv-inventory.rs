@@ -46,7 +46,7 @@ fn main() -> ExitCode {
         .filter(|n| reader.as_ref().is_none_or(|want| n.contains(want.as_str())))
     {
         println!("== {name}");
-        let session = match Session::connect(name) {
+        let mut session = match Session::connect(name) {
             Ok(s) => s,
             Err(e) => {
                 println!("no card to read: {e}");

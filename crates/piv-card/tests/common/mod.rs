@@ -11,11 +11,7 @@
 
 #![allow(dead_code)] // each test binary uses a different subset
 
-use std::io::Write;
-
 use apdu_exchange::{Capabilities, Transmit};
-use flate2::Compression;
-use flate2::write::GzEncoder;
 use piv_card::reader::PCSC_CAPABILITIES;
 
 /// The transport error the mock injects; the value says which injection.
@@ -135,11 +131,20 @@ pub fn tlv(tag: u8, value: &[u8]) -> Vec<u8> {
     out
 }
 
-/// Gzip of `data`, built with `flate2`.
+/// Gzip of `data` (RFC 1952 §2.3), with `qcowkit`'s compressor.
 pub fn gzip(data: &[u8]) -> Vec<u8> {
-    let mut enc = GzEncoder::new(Vec::new(), Compression::default());
-    enc.write_all(data).expect("writing to a Vec cannot fail");
-    enc.finish().expect("finishing a Vec cannot fail")
+    let mut out = vec![0x1F, 0x8B, 8, 0, 0, 0, 0, 0, 0, 255];
+    out.extend(qcowkit::deflate::deflate(data, usize::MAX).expect("no limit"));
+    let mut crc = u32::MAX;
+    for byte in data {
+        crc ^= u32::from(*byte);
+        for _ in 0..8 {
+            crc = (crc >> 1) ^ (0xEDB8_8320 & (crc & 1).wrapping_neg());
+        }
+    }
+    out.extend((!crc).to_le_bytes());
+    out.extend(u32::try_from(data.len()).expect("small").to_le_bytes());
+    out
 }
 
 /// A certificate object `53 { 70 body, 71 info, FE 00 }` with an arbitrary `CertInfo` value.

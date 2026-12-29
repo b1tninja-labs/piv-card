@@ -1,5 +1,8 @@
 # Migration onto the cardkit crates
 
+> Historical. Since 2026-12-29 `piv-card` reaches readers through `pcsckit` and inflates with `qcowkit`; the `pcsc` and
+> `flate2` crates named below are gone.
+
 `piv-card` now builds on `apdu-core`, `apdu-exchange` and `piv-model` from the `cardkit` repository. The three
 crates are not published to crates.io, so `crates/piv-card/Cargo.toml` names them as path dependencies
 (`path = "../../../cardkit/crates/<name>"`); a checkout of `piv-card` builds only beside a checkout of

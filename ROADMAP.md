@@ -66,12 +66,12 @@ parses DER with `berkit`. A row below proves what this crate does with them, not
 
 | Status | Obligation | Anchor | Test |
 |---|---|---|---|
-| [ok] | The transport tells `apdu-exchange` its limits (`pcsc::MAX_BUFFER_SIZE`, short APDUs) and that the host resolves `61xx` and `6Cxx` | `pcsc` 2.9.0 source (`MAX_BUFFER_SIZE`); PC/SC (not read here) | `cardkit_exchange.rs::the_pcsc_capabilities_are_the_pcsc_crate_limits_and_leave_61xx_to_the_host`; broken by setting `reader_resolves` to true. This pins a choice, not a fact about readers |
+| [ok] | The transport tells `apdu-exchange` it takes short APDUs and that the host resolves `61xx` and `6Cxx` | `apdu_exchange::pcsc::CAPABILITIES`; PC/SC Part 3 §3.1.2.1.2, cited there | `cardkit_exchange.rs::the_pcsc_capabilities_are_short_apdus_and_leave_61xx_to_the_host`. This pins a choice, not a fact about readers |
 | [open] | The host must resolve `61xx` and `6Cxx` itself (the `reader_resolves: false` assumption) | CCID 1.1 §5.1 `dwFeatures` (not read here); PC/SC does not expose the reader's exchange level | none. The one real read returned certificates of 799 and 1174 bytes, so GET RESPONSE worked on that PC and reader; no trace was kept, so which status words the driver surfaced is unknown |
 | [open] | Reader enumeration, connect and transmit work against a real card | PC/SC (not read here) | `reader_hardware.rs::reads_piv_application_select_from_a_real_card` is `#[ignore]` and needs hardware; it is not run in CI. The only real run was `piv-inventory` on one Windows PC with one reader and one card |
-| [open] | `PcscTransport` behaves on a real `pcsc::Card` | none | none: it is tested only through the scripted `Transmit` of the test mock |
-| [open] | Windows and Linux reader quirks are known | none | none. On the one Windows PC, the Microsoft Virtual Smart Card reader answered SELECT with `6A82` and was reported as having no PIV application. Linux (`pcsc-lite`) is built in CI and never run against a card; macOS is untested |
-| [open] | The PC/SC `Transmit` is a separate crate (`pcsc-transport`) that other tools can use without `piv-card` | `cardkit` `docs/design/layers.md` | not extracted. It still lives in `reader.rs`, and the PC/SC behaviour it rests on has no source read here |
+| [unread] | `PcscTransport` over a `pcsckit` card | PC/SC Part 5 §3.2.5.2 | `piv-inventory` read a compressed object from a virtual card (`pcsc-lite`, `vpcd`) on 2026-12-29; no automated test |
+| [open] | Windows and Linux reader quirks are known | none | none. On the one Windows PC, the Microsoft Virtual Smart Card reader answered SELECT with `6A82` and was reported as having no PIV application. Linux (`pcsc-lite`) has been run only against a virtual card; macOS is not supported |
+| [ok] | The PC/SC code is a separate crate that other tools can use without `piv-card` | `cardkit` `docs/design/layers.md` | `pcsckit`, with its own card tests |
 
 ### inventory: the read-only report
 

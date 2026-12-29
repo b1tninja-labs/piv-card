@@ -19,11 +19,12 @@ workspace = true
 # with their SP 800-73-5 anchors. Without them this crate keeps its own copies and cannot read a
 # certificate longer than one response.
 apdu-core = { path = "../../../cardkit/crates/apdu-core" }
-apdu-exchange = { path = "../../../cardkit/crates/apdu-exchange" }
+# Its `pcsc` feature reaches readers through `pcsckit`, which is checked out beside this repository too.
+apdu-exchange = { path = "../../../cardkit/crates/apdu-exchange", features = ["pcsc"] }
 piv-model = { path = "../../../cardkit/crates/piv-model" }
 # berkit: a checkout of the `berkit` repository beside this one (`../berkit`), also not published. A DER reader
 # for the SubjectPublicKeyInfo of the certificate the inventory already fetches, so the report can say
 # "RSA 2048" or "EC P-256" instead of only a byte count.
 berkit = { path = "../../../berkit/crates/berkit" }
-flate2 = "1.1.11"
-pcsc = "2.9.0"
+# qcowkit: a checkout beside this one, for its DEFLATE decoder (and its compressor, in tests).
+qcowkit = { path = "../../../qcowkit" }

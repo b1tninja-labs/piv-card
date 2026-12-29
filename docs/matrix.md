@@ -8,7 +8,7 @@ The **ROADMAP** column is the status of a clause, copied from the rows of `ROADM
 
 A comment block or paragraph is one citation, shown whole with its line breaks joined. A clause belongs to the document named most recently in the same sentence. `Part 1` and `Part 2` are read as SP 800-73-5 Parts 1 and 2, the way this repository's comments use them. A table cited with no document is not placed.
 
-Citations found: 95. Placed under a document and clause: 73. Not placed (the text mentions a standard, clause or table but no document and clause pair): 22.
+Citations found: 98. Placed under a document and clause: 76. Not placed (the text mentions a standard, clause or table but no document and clause pair): 22.
 
 ## ROADMAP status
 
@@ -16,13 +16,13 @@ Citations found: 95. Placed under a document and clause: 73. Not placed (the tex
 |---|---:|---:|---:|---:|
 | piv: SELECT, GET DATA and certificate objects | 13 | 0 | 1 | 14 |
 | apdu: framing and exchange | 1 | 0 | 5 | 6 |
-| reader: PC/SC | 1 | 0 | 5 | 6 |
+| reader: PC/SC | 2 | 1 | 3 | 6 |
 | inventory: the read-only report | 11 | 0 | 1 | 12 |
 | explain: status words in plain language | 3 | 0 | 1 | 4 |
 | public_key: the key inside a certificate | 9 | 0 | 1 | 10 |
 | bin piv-inventory | 0 | 0 | 2 | 2 |
 | Open work | 1 | 1 | 8 | 10 |
-| **Total** | 39 | 1 | 24 | 64 |
+| **Total** | 40 | 2 | 22 | 64 |
 
 Test references in the rows that name no function in `tests/` or `src/`: 0.
 
@@ -35,9 +35,9 @@ Test references in the rows that name no function in `tests/` or `src/`: 0.
 | inventory | `src/inventory.rs` | 14 | 7 | 0 | 2 |
 | piv | `src/piv.rs` | 7 | 6 | 0 | 2 |
 | public_key | `src/public_key.rs` | 13 | 6 | 1 | 1 |
-| reader | `src/reader.rs` | 1 | 1 | 0 | 2 |
+| reader | `src/reader.rs` | 0 | 0 | 0 | 2 |
 | bin piv-inventory | `src/bin/piv-inventory.rs` | 0 | 0 | 0 | 2 |
-| **Total** | | 40 | | 1 | |
+| **Total** | | 39 | | 1 | |
 
 `Tracked docs naming it` counts the tracked markdown files that write `piv_card::<module>` or the binary's name in backticks.
 
@@ -46,7 +46,7 @@ Test references in the rows that name no function in `tests/` or `src/`: 0.
 | File | `#[test]` | `#[ignore]` | Citations in its comments |
 |---|---:|---:|---:|
 | `tests/cardkit_exchange.rs` | 18 | 0 | 9 |
-| `tests/common/mod.rs` | 0 | 0 | 2 |
+| `tests/common/mod.rs` | 0 | 0 | 3 |
 | `tests/inventory.rs` | 16 | 0 | 6 |
 | `tests/piv_objects.rs` | 17 | 0 | 7 |
 | `tests/piv_tlv.rs` | 16 | 0 | 6 |
@@ -59,7 +59,8 @@ Test references in the rows that name no function in `tests/` or `src/`: 0.
 
 | Document | Clauses cited | Citations in source | in tests | in docs |
 |---|---:|---:|---:|---:|
-| CCID 1.1 | 1 | 1 | 0 | 1 |
+| CCID 1.1 | 1 | 0 | 0 | 1 |
+| RFC 1952 | 3 | 3 | 1 | 0 |
 | RFC 5280 | 1 | 2 | 2 | 1 |
 | RFC 5480 | 2 | 9 | 3 | 1 |
 | RFC 8017 | 3 | 5 | 3 | 1 |
@@ -78,8 +79,16 @@ Grouped by standard document, then clause. `Where` is the file and the item the 
 
 | Clause | What the comment says | Where | Kind | Tests whose comments cite the same clause | ROADMAP |
 |---|---|---|---|---|---|
-| §5.1 | What this crate tells `apdu-exchange` about a PC/SC card handle. * `max_command` and `max_response` are 264, `pcsc::MAX_BUFFER_SIZE`, which the `pcsc` 2.9.0 source (`src/lib.rs`) documents as the "maximum amount of bytes in a short APDU command or response"; it is `ffi::MAX_BUFFER_SIZE` of `pcsc-sys` 1.3.0 (`src/lib.rs`, 264 there). A short command is at most 261 bytes and a short response at most 258, so the limits are never the binding ones; they are the library's, not the card's. Whether the 264 is derived from the PC/SC specification is not known: the specification is not in the corpus. * `extended` is false. `pcsc` also has `MAX_BUFFER_SIZE_EXTENDED`, but whether a given reader and card take extended-length APDUs is not visible here, and PIV objects are read with GET RESPONSE, which needs only short APDUs. * `reader_resolves` is false: an ASSUMPTION. PC/SC does not tell the application whether the reader's driver already sent GET RESPONSE or resent after `6Cxx` (the exchange level of CCID 1.1 §5.1 `dwFeatures` is not exposed through PC/SC; the PC/SC specification itself was not read). With the host resolving, a reader that already resolved it answers `9000`, the exchange sees no `61xx` or `6Cxx`, and nothing extra is sent. If a reader hides a `61xx` from the driver and the host also sends GET RESPONSE, the card would answer an error status; that case has not been observed: no trace of one is kept, and the one real card read did not show it. | `src/reader.rs` const PCSC_CAPABILITIES | src |  | [open]×1 |
 | §5.1 | * `max_command` and `max_response` are 264, `pcsc::MAX_BUFFER_SIZE`. Source: `pcsc` 2.9.0 `src/lib.rs`, "Maximum amount of bytes in a short APDU command or response", which is `ffi::MAX_BUFFER_SIZE` = 264 in `pcsc-sys` 1.3.0 `src/lib.rs`. A short command is at most 261 bytes and a short response at most 258, so the limit is never the binding one. * `extended` is `false`. `pcsc` has `MAX_BUFFER_SIZE_EXTENDED`, but nothing here says a reader or card takes extended APDUs, and GET RESPONSE needs only short ones. * `reader_resolves` is `false`, the `apdu-exchange` default: the host follows `61xx` and resends after `6Cxx`. This is an ASSUMPTION. PC/SC does not expose the reader's exchange level (CCID 1.1 §5.1 `dwFeatures`), and the PC/SC specification is not in the corpus. If a reader already resolved `61xx` the host sees `9000` and sends nothing more; if a reader hid a `61xx` and the host then sent GET RESPONSE, the card would answer an error. Not observed, because no card was tried. | `docs/cardkit-migration.md` section: The transport | doc |  | [open]×1 |
+
+### RFC 1952
+
+| Clause | What the comment says | Where | Kind | Tests whose comments cite the same clause | ROADMAP |
+|---|---|---|---|---|---|
+| §2.3 | One gzip member (RFC 1952 §2.3), for a certificate whose `CertInfo` says it is compressed. The DEFLATE stream is decoded by `qcowkit`. | `src/gzip.rs` (module doc) | src | `tests/common/mod.rs::fn gzip` |  |
+| §2.3 | Gzip of `data` (RFC 1952 §2.3), with `qcowkit`'s compressor. | `tests/common/mod.rs` fn gzip | test |  |  |
+| §2.3.1 | RFC 1952 §2.3.1: the `FLG` bits. | `src/gzip.rs` const FHCRC | src |  |  |
+| §8 | The CRC-32 of RFC 1952 §8: polynomial `edb88320`, reflected, with both complements. | `src/gzip.rs` fn crc32 | src |  |  |
 
 ### RFC 5280
 
@@ -231,6 +240,8 @@ Every clause that an Anchor cell of `ROADMAP.md` cites, whether or not a comment
 | Document | Clause | Rows | Statuses |
 |---|---|---:|---|
 | CCID 1.1 | §5.1 | 1 | [open]×1 |
+| PC/SC | §3.1.2.1.2 | 1 | [ok]×1 |
+| PC/SC | §3.2.5.2 | 1 | [unread]×1 |
 | RFC 5280 | §4.1 | 2 | [ok]×2 |
 | RFC 5480 | §2.1.1 | 2 | [ok]×1 [open]×1 |
 | RFC 5480 | §2.1.1.1 | 3 | [ok]×2 [open]×1 |

@@ -7,31 +7,13 @@ use std::ffi::CString;
 use std::fmt;
 
 use apdu_exchange::Capabilities;
+use apdu_exchange::pcsc;
 
 use crate::apdu::{ApduError, Command, Reply, Transmit, exchange_to_vec};
 
-/// What this crate tells `apdu-exchange` about a PC/SC card handle.
-///
-/// * `max_command` and `max_response` are 264, `pcsc::MAX_BUFFER_SIZE`, which the `pcsc` 2.9.0
-///   source (`src/lib.rs`) documents as the "maximum amount of bytes in a short APDU command or
-///   response"; it is `ffi::MAX_BUFFER_SIZE` of `pcsc-sys` 1.3.0 (`src/lib.rs`, 264 there). A short
-///   command is at most 261 bytes and a short response at most 258, so the limits are never the
-///   binding ones; they are the library's, not the card's. Whether the 264 is derived from the
-///   PC/SC specification is not known: the specification is not in the corpus.
-/// * `extended` is false. `pcsc` also has `MAX_BUFFER_SIZE_EXTENDED`, but whether a given reader
-///   and card take extended-length APDUs is not visible here, and PIV objects are read with GET
-///   RESPONSE, which needs only short APDUs.
-/// * `reader_resolves` is false: an ASSUMPTION. PC/SC does not tell the application whether the
-///   reader's driver already sent GET RESPONSE or resent after `6Cxx` (the exchange level of
-///   CCID 1.1 §5.1 `dwFeatures` is not exposed through PC/SC; the PC/SC specification itself was
-///   not read). With the host resolving, a reader that already resolved it answers `9000`, the
-///   exchange sees no `61xx` or `6Cxx`, and nothing extra is sent. If a reader hides a `61xx`
-///   from the driver and the host also sends GET RESPONSE, the card would answer an error status;
-///   that case has not been observed: no trace of one is kept, and the one real card read did not show it.
-pub const PCSC_CAPABILITIES: Capabilities = Capabilities::SHORT_APDU
-    .with_max_command(pcsc::MAX_BUFFER_SIZE)
-    .with_max_response(pcsc::MAX_BUFFER_SIZE)
-    .with_reader_resolves(false);
+/// What this crate tells `apdu-exchange` about a card handle: `apdu_exchange::pcsc`'s short APDUs,
+/// with the host resolving `61xx` and `6Cxx`.
+pub const PCSC_CAPABILITIES: Capabilities = pcsc::CAPABILITIES;
 
 /// Errors from talking to a reader or card.
 #[derive(Debug)]
@@ -97,11 +79,10 @@ impl From<apdu_exchange::Error<pcsc::Error>> for Error {
 ///
 /// Returns [`Error::Pcsc`] when the PC/SC service is not running or refuses the request.
 pub fn list_readers() -> Result<Vec<String>, Error> {
-    let ctx = pcsc::Context::establish(pcsc::Scope::User)?;
-    let len = ctx.list_readers_len()?;
-    let mut buf = vec![0u8; len];
-    let names = ctx.list_readers(&mut buf)?;
-    Ok(names.map(|n| n.to_string_lossy().into_owned()).collect())
+    Ok(pcsc::list_readers()?
+        .iter()
+        .map(|name| name.to_string_lossy().into_owned())
+        .collect())
 }
 
 /// A PC/SC card handle as an `apdu-exchange` transport: one `SCardTransmit` per call, nothing more.
@@ -109,7 +90,7 @@ pub fn list_readers() -> Result<Vec<String>, Error> {
 /// It does not chain, send GET RESPONSE or look at the status word; `apdu-exchange` does. Get one
 /// from [`Session::transport`], and hand it to [`crate::piv::select`] or [`crate::piv::read_object`].
 pub struct PcscTransport<'a> {
-    card: &'a pcsc::Card,
+    card: &'a mut pcsc::Card,
 }
 
 impl Transmit for PcscTransport<'_> {
@@ -120,8 +101,7 @@ impl Transmit for PcscTransport<'_> {
     }
 
     fn transmit(&mut self, command: &[u8], response: &mut [u8]) -> Result<usize, pcsc::Error> {
-        // `pcsc` returns a slice of `response` holding the response APDU.
-        Ok(self.card.transmit(command, response)?.len())
+        self.card.transmit(command, response)
     }
 }
 
@@ -139,15 +119,16 @@ impl Session {
     /// card is present or the connection fails.
     pub fn connect(reader: &str) -> Result<Self, Error> {
         let name = CString::new(reader).map_err(|_| Error::BadReaderName)?;
-        let ctx = pcsc::Context::establish(pcsc::Scope::User)?;
-        let card = ctx.connect(&name, pcsc::ShareMode::Shared, pcsc::Protocols::ANY)?;
+        let card = pcsc::Card::connect(&name)?;
         Ok(Self { card })
     }
 
     /// The card handle as a [`Transmit`] transport, for the generic functions in [`crate::piv`].
     #[must_use]
-    pub fn transport(&self) -> PcscTransport<'_> {
-        PcscTransport { card: &self.card }
+    pub fn transport(&mut self) -> PcscTransport<'_> {
+        PcscTransport {
+            card: &mut self.card,
+        }
     }
 
     /// Sends one command and returns the complete response, with GET RESPONSE followed and a
@@ -158,7 +139,7 @@ impl Session {
     /// Returns [`Error::Pcsc`] when a transmit fails, [`Error::Apdu`] when the command cannot be
     /// encoded or a response is too short to carry a status word, and [`Error::Exchange`] for a
     /// bound of the exchange (for example too many GET RESPONSE commands).
-    pub fn transmit(&self, command: &Command<'_>) -> Result<Reply, Error> {
+    pub fn transmit(&mut self, command: &Command<'_>) -> Result<Reply, Error> {
         Ok(exchange_to_vec(&mut self.transport(), command)?)
     }
 }

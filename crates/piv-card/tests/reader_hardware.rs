@@ -9,7 +9,7 @@ use piv_card::reader::{self, Session};
 fn reads_piv_application_select_from_a_real_card() {
     let readers = reader::list_readers().expect("PC/SC service is running");
     let name = readers.first().expect("at least one reader is attached");
-    let session = Session::connect(name).expect("a card is present in the reader");
+    let mut session = Session::connect(name).expect("a card is present in the reader");
     let resp = session
         .transmit(&piv::select_piv())
         .expect("SELECT reaches the card");

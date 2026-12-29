@@ -5,11 +5,9 @@
 //! SP 800-73-5 for each. The BER-TLV framing is read by `berkit` (`wrapped_fields`); the gzip inflation stays here.
 
 use std::fmt;
-use std::io::Read;
 
 use berkit::Mode;
 use berkit::tlv::{Limits, Tlv};
-use flate2::read::GzDecoder;
 use piv_model::header::{
     CLA_PLAIN, DATA_P1, DATA_P2, INS_GET_DATA, INS_SELECT, SELECT_P1, SELECT_P2,
 };
@@ -17,6 +15,7 @@ use piv_model::tag::{CERT, CERT_INFO, DATA_WRAPPER, TAG_LIST};
 use piv_model::{CertInfo, CertInfoError, DataObject, EMPTY_DATA_OBJECT};
 
 use crate::apdu::{Command, StatusWord, Transmit, exchange_to_vec};
+use crate::gzip::gunzip;
 
 pub use piv_model::PIV_AID;
 
@@ -264,9 +263,5 @@ pub fn parse_certificate_object(object: &[u8]) -> Result<Option<Vec<u8>>, PivErr
     if !info.is_gzip() {
         return Ok(Some(cert.to_vec()));
     }
-    let mut der = Vec::new();
-    GzDecoder::new(cert)
-        .read_to_end(&mut der)
-        .map_err(PivError::Decompress)?;
-    Ok(Some(der))
+    gunzip(cert).map(Some).map_err(PivError::Decompress)
 }

@@ -1,8 +1,8 @@
 # Contributing to piv-card
 
 1. Install Rust with `rustup`; `rust-toolchain.toml` selects the stable channel and the components.
-2. Check out `cardkit` and `berkit` beside this repository (`../cardkit`, `../berkit`): they are path dependencies
-   until they are published. `README.md` has the layout. On Linux install `libpcsclite-dev` and `pkg-config`.
+2. Check out `cardkit`, `berkit`, `pcsckit` and `qcowkit` beside this repository: they are path dependencies
+   until they are published. `README.md` has the layout. On Linux install `libpcsclite-dev`.
 3. Make a change with a test that fails without it. Break the code once and watch the test fail before you trust it.
 4. Run the commands in `AGENTS.md` (format, clippy, test, doc and `python tools/matrix.py --check`). CI runs the same
    ones.
